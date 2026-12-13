@@ -1,0 +1,14 @@
+[
+  { "id": 1, "name": "Bút bi xanh", "price": 5000 },
+  { "id": 2, "name": "Vở ô ly 96 trang", "price": 12000 },
+  { "id": 3, "name": "Bìa hồ sơ", "price": 8000 },
+  { "id": 4, "name": "Bút chì 2B", "price": 4000 },
+  { "id": 5, "name": "Thước kẻ 20cm", "price": 6000 },
+  { "id": 6, "name": "Tẩy trắng", "price": 3000 },
+  { "id": 7, "name": "Hồ dán khô", "price": 9000 },
+  { "id": 8, "name": "Kéo văn phòng", "price": 25000 },
+  { "id": 9, "name": "Ghim bấm 24/6", "price": 15000 },
+  { "id": 10, "name": "Băng dính trong", "price": 7000 },
+  { "id": 11, "name": "Sổ tay A5", "price": 35000 },
+  { "id": 12, "name": "Bút dạ quang", "price": 11000 }
+]
