@@ -197,6 +197,15 @@ function notFound(res) {
   sendJson(res, 404, { message: 'Không tìm thấy route' });
 }
 
+function deleteProduct(res, id) {
+  const index = products.findIndex((p) => p.id === id);
+  if (index === -1) throw httpError(404, 'Không có product này');
+
+  products.splice(index, 1);
+  // Không đụng tới nextId: id của product đã xoá không bao giờ được cấp lại.
+  sendNoContent(res);
+}
+
 function methodNotAllowed(res, allow) {
   res.setHeader('Allow', allow.join(', '));
   sendJson(res, 405, { message: 'Method không được hỗ trợ cho route này' });
@@ -237,7 +246,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET') return getProduct(res, id);
     if (req.method === 'PUT') return await replaceProduct(req, res, id);
     if (req.method === 'PATCH') return await patchProduct(req, res, id);
-    return methodNotAllowed(res, ['GET', 'PUT', 'PATCH']);
+    if (req.method === 'DELETE') return deleteProduct(res, id);
+    return methodNotAllowed(res, ['GET', 'PUT', 'PATCH', 'DELETE']);
   } catch (err) {
     fail(res, err);
   }
