@@ -161,6 +161,38 @@ async function createProduct(req, res) {
   sendJson(res, 201, product);
 }
 
+// PUT = thay toàn bộ: bắt buộc đủ name + price, không giữ lại field cũ.
+async function replaceProduct(req, res, id) {
+  const body = await readBody(req);
+  const name = readName(body);
+  const price = readPrice(body);
+
+  const index = products.findIndex((p) => p.id === id);
+  if (index === -1) throw httpError(404, 'Không có product này');
+
+  const updated = { id, name, price };
+  products[index] = updated;
+  sendJson(res, 200, updated);
+}
+
+// PATCH = merge: chỉ field có mặt trong body mới bị đổi, phải có ít nhất 1 field.
+async function patchProduct(req, res, id) {
+  const body = await readBody(req);
+  const hasName = body.name !== undefined;
+  const hasPrice = body.price !== undefined;
+  if (!hasName && !hasPrice) throw httpError(400, 'PATCH cần ít nhất name hoặc price');
+
+  const index = products.findIndex((p) => p.id === id);
+  if (index === -1) throw httpError(404, 'Không có product này');
+
+  const merged = { ...products[index] };
+  if (hasName) merged.name = readName(body);
+  if (hasPrice) merged.price = readPrice(body);
+
+  products[index] = merged;
+  sendJson(res, 200, merged);
+}
+
 function notFound(res) {
   sendJson(res, 404, { message: 'Không tìm thấy route' });
 }
@@ -203,7 +235,9 @@ const server = http.createServer(async (req, res) => {
     if (id === null) throw httpError(400, 'id phải là số nguyên dương');
 
     if (req.method === 'GET') return getProduct(res, id);
-    return methodNotAllowed(res, ['GET']);
+    if (req.method === 'PUT') return await replaceProduct(req, res, id);
+    if (req.method === 'PATCH') return await patchProduct(req, res, id);
+    return methodNotAllowed(res, ['GET', 'PUT', 'PATCH']);
   } catch (err) {
     fail(res, err);
   }
