@@ -63,6 +63,70 @@ function decodeSegment(segment) {
   }
 }
 
+const MAX_BODY_BYTES = 1024 * 1024;
+
+// ---------- tiện ích request ----------
+
+// Đọc body và parse JSON. Mọi lỗi đều thành HttpError 400/413 để server không bao giờ chết vì input.
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let settled = false;
+    const settle = (fn, arg) => {
+      if (settled) return;
+      settled = true;
+      fn(arg);
+    };
+
+    req.on('data', (chunk) => {
+      if (settled) return;
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        settle(reject, httpError(413, 'Body quá lớn (tối đa 1MB)'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (raw === '') return settle(reject, httpError(400, 'Body không được rỗng'));
+
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        return settle(reject, httpError(400, 'Body không phải JSON hợp lệ'));
+      }
+
+      if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+        return settle(reject, httpError(400, 'Body phải là một object'));
+      }
+      settle(resolve, data);
+    });
+
+    req.on('error', (err) => settle(reject, err));
+  });
+}
+
+// ---------- validate ----------
+
+function readName(body) {
+  if (typeof body.name !== 'string' || body.name.trim() === '') {
+    throw httpError(400, 'name phải là chuỗi không rỗng');
+  }
+  return body.name.trim();
+}
+
+function readPrice(body) {
+  if (typeof body.price !== 'number' || !Number.isFinite(body.price) || body.price < 0) {
+    throw httpError(400, 'price phải là số >= 0');
+  }
+  return body.price;
+}
+
 // ---------- route ----------
 
 function listProducts(res, url) {
@@ -83,6 +147,20 @@ function getProduct(res, id) {
   sendJson(res, 200, product);
 }
 
+async function createProduct(req, res) {
+  const body = await readBody(req);
+
+  // Validate xong mới cấp id: request sai không được "ăn" mất một id.
+  const name = readName(body);
+  const price = readPrice(body);
+
+  const product = { id: nextId, name, price };
+  nextId += 1;
+  products.push(product);
+
+  sendJson(res, 201, product);
+}
+
 function notFound(res) {
   sendJson(res, 404, { message: 'Không tìm thấy route' });
 }
@@ -94,7 +172,7 @@ function methodNotAllowed(res, allow) {
 
 // ---------- server ----------
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   let url;
   try {
     url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -117,7 +195,8 @@ const server = http.createServer((req, res) => {
 
     if (segments.length === 1) {
       if (req.method === 'GET') return listProducts(res, url);
-      return methodNotAllowed(res, ['GET']);
+      if (req.method === 'POST') return await createProduct(req, res);
+      return methodNotAllowed(res, ['GET', 'POST']);
     }
 
     const id = parseId(decodeSegment(rawId));
