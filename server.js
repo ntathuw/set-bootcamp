@@ -47,9 +47,25 @@ function fail(res, err) {
   sendJson(res, status, { message: status >= 500 ? 'Lỗi server' : err.message });
 }
 
+// Chỉ nhận id là số nguyên dương dạng thập phân chuẩn.
+// Chặn: "0x2", "1e0", "2.5", " 2", "01", "-1", "abc" -> trả 400, không đoán ý người gọi.
+function parseId(raw) {
+  if (!/^[1-9][0-9]*$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
+function decodeSegment(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 // ---------- route ----------
 
-function listProducts(req, res, url) {
+function listProducts(res, url) {
   const rawLimit = url.searchParams.get('limit');
   let items = products;
   if (rawLimit !== null) {
@@ -61,8 +77,19 @@ function listProducts(req, res, url) {
   sendJson(res, 200, items);
 }
 
+function getProduct(res, id) {
+  const product = products.find((p) => p.id === id);
+  if (!product) throw httpError(404, 'Không có product này');
+  sendJson(res, 200, product);
+}
+
 function notFound(res) {
   sendJson(res, 404, { message: 'Không tìm thấy route' });
+}
+
+function methodNotAllowed(res, allow) {
+  res.setHeader('Allow', allow.join(', '));
+  sendJson(res, 405, { message: 'Method không được hỗ trợ cho route này' });
 }
 
 // ---------- server ----------
@@ -80,11 +107,24 @@ const server = http.createServer((req, res) => {
   const pathname = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 
   try {
-    if (req.method === 'GET' && pathname === '/products') {
-      listProducts(req, res, url);
+    const segments = pathname.split('/').filter((s) => s !== '');
+    const [resource, rawId] = segments;
+
+    if (resource !== 'products' || segments.length > 2) {
+      notFound(res);
       return;
     }
-    notFound(res);
+
+    if (segments.length === 1) {
+      if (req.method === 'GET') return listProducts(res, url);
+      return methodNotAllowed(res, ['GET']);
+    }
+
+    const id = parseId(decodeSegment(rawId));
+    if (id === null) throw httpError(400, 'id phải là số nguyên dương');
+
+    if (req.method === 'GET') return getProduct(res, id);
+    return methodNotAllowed(res, ['GET']);
   } catch (err) {
     fail(res, err);
   }
