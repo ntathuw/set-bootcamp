@@ -41,7 +41,7 @@ async function req(method, pathname, { body, raw, headers = {} } = {}) {
   } catch {
     json = null;
   }
-  return { status: res.status, ct: res.headers.get('content-type') || '', text, json };
+  return { status: res.status, ct: res.headers.get('content-type') || '', allow: res.headers.get('allow'), text, json };
 }
 
 const isJson = (r) => r.ct.includes('application/json');
@@ -174,6 +174,23 @@ async function main() {
     // ---- 10. route không tồn tại ----
     const unknown = await req('GET', '/khong-co');
     check('GET /khong-co: 404 JSON', unknown.status === 404 && isJson(unknown), show(unknown));
+    // ---- 11. biên: method sai, dấu / cuối, body rỗng hoặc là mảng ----
+    const delCollection = await req('DELETE', '/products');
+    check(
+      'DELETE /products (thiếu id): 405 kèm header Allow',
+      delCollection.status === 405 && /GET/.test(delCollection.allow || ''),
+      `status ${delCollection.status}, allow ${delCollection.allow}`,
+    );
+
+    const slash = await req('GET', '/products/');
+    check('GET /products/ (dấu / cuối): 200 giống /products', slash.status === 200 && Array.isArray(slash.json), show(slash));
+
+    expect400('POST body rỗng: 400 JSON', await req('POST', '/products', { raw: '' }));
+    expect400('POST body là mảng []: 400 JSON', await req('POST', '/products', { raw: '[]' }));
+    expect400(
+      'PUT /products/9999 thiếu price: 400 JSON (validate input trước khi kiểm tra tồn tại)',
+      await req('PUT', '/products/9999', { body: { name: 'Chỉ có tên' } }),
+    );
   } finally {
     child.kill();
   }

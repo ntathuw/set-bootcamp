@@ -1,0 +1,89 @@
+# Output chay that — bt-node-crud-products
+# May: Windows 11, Node v22.22.1, git-bash. Ngay chay: 2026-12-13 22:36
+
+## 1. Phien curl tren server dang chay (port 3000)
+
+$ curl -s localhost:3000/products
+[{"id":1,"name":"Bút bi xanh","price":5000},{"id":2,"name":"Vở ô ly 96 trang","price":12000}]
+HTTP 200
+
+$ curl -s -X POST localhost:3000/products -H "Content-Type: application/json" -d {"name":"Thuoc ke 20cm","price":4000}
+{"id":3,"name":"Thuoc ke 20cm","price":4000}
+HTTP 201
+
+$ curl -s localhost:3000/products/3
+{"id":3,"name":"Thuoc ke 20cm","price":4000}
+HTTP 200
+
+$ curl -s -X PATCH localhost:3000/products/3 -d {"price":7500}
+{"id":3,"name":"Thuoc ke 20cm","price":7500}
+HTTP 200
+
+$ curl -s -X PUT localhost:3000/products/3 -d {"name":"Thuoc ke 30cm","price":6000}
+{"id":3,"name":"Thuoc ke 30cm","price":6000}
+HTTP 200
+
+$ curl -s -X PUT localhost:3000/products/9999 -d {"name":"Ma","price":1000}
+{"message":"Không có product này"}
+HTTP 404
+
+$ curl -s localhost:3000/products/0x2
+{"message":"id phải là số nguyên dương"}
+HTTP 400
+
+$ curl -s -X POST localhost:3000/products -d {abc
+{"message":"Body không phải JSON hợp lệ"}
+HTTP 400
+
+$ curl -s -X DELETE localhost:3000/products/3
+HTTP 204
+
+$ curl -s -X DELETE localhost:3000/products/3   # lan 2
+{"message":"Không có product này"}
+HTTP 404
+
+$ curl -s -X POST localhost:3000/products -d {"name":"Gom tay","price":2500}   # id khong cap lai
+{"id":4,"name":"Gom tay","price":2500}
+HTTP 201
+
+## 2. Tu cham: node kiem-tra.js
+
+PASS  GET /products: 200, mảng JSON, mỗi product có id/name/price đúng kiểu
+PASS  GET /products?limit=1: 200 và trả đúng 1 phần tử
+PASS  GET /products?limit=abc: 400 JSON (limit phải là số nguyên dương)
+PASS  GET /products/1: 200 và đúng product id 1
+PASS  GET /products/9999: 404 JSON
+PASS  GET /products/0x2: 400 JSON (id không phải số nguyên dương chuẩn)
+PASS  GET /products/1e0: 400 JSON (id không phải số nguyên dương chuẩn)
+PASS  GET /products/2.5: 400 JSON (id không phải số nguyên dương chuẩn)
+PASS  GET /products/ : 400 JSON (id không phải số nguyên dương chuẩn)
+PASS  GET /products/01: 400 JSON (id không phải số nguyên dương chuẩn)
+PASS  GET /products/-1: 400 JSON (id không phải số nguyên dương chuẩn)
+PASS  GET /products/abc: 400 JSON (id không phải số nguyên dương chuẩn)
+PASS  POST /products: 201, trả product vừa tạo có id tự tăng
+PASS  POST /products lần 2: id tăng dần, không trùng
+PASS  POST thiếu name: 400 JSON
+PASS  POST name rỗng "   ": 400 JSON
+PASS  POST price là chuỗi "1000": 400 JSON
+PASS  POST price âm -5: 400 JSON
+PASS  POST thiếu price: 400 JSON
+PASS  POST body JSON hỏng {abc: 400 JSON, server không chết
+PASS  Sau body JSON hỏng: server vẫn sống (GET /products 200)
+PASS  PUT /products/:id: 200 và thay toàn bộ name + price
+PASS  PUT /products/9999: 404 và KHÔNG tạo mới ngầm (số product không đổi)
+PASS  PUT thiếu price: 400 JSON (PUT phải thay toàn bộ)
+PASS  PATCH /products/:id: 200, chỉ price đổi, name giữ nguyên
+PASS  PATCH body rỗng {}: 400 JSON
+PASS  PATCH /products/9999: 404 JSON
+PASS  DELETE /products/:id: 200 hoặc 204
+PASS  Sau DELETE: GET /products/:id trả 404
+PASS  DELETE lần 2 cùng id: 404 JSON
+PASS  Sau DELETE: id mới không bị cấp lại (id mới > id đã xoá)
+PASS  GET /khong-co: 404 JSON
+PASS  DELETE /products (thiếu id): 405 kèm header Allow
+PASS  GET /products/ (dấu / cuối): 200 giống /products
+PASS  POST body rỗng: 400 JSON
+PASS  POST body là mảng []: 400 JSON
+PASS  PUT /products/9999 thiếu price: 400 JSON (validate input trước khi kiểm tra tồn tại)
+
+PASS 37, FAIL 0  (tổng 37 bước)
