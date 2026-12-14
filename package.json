@@ -1,0 +1,24 @@
+{
+  "name": "bt-mongodb-exercise-1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chuyển products API từ n-layer JSON sang MongoDB, giữ nguyên contract CRUD",
+  "scripts": {
+    "db": "node db.js",
+    "seed": "node seed.js",
+    "start": "node server.js",
+    "check": "node kiem-tra.js"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.3.0"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "6.0.26",
+      "disablePostinstall": "1"
+    }
+  }
+}
