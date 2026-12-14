@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6e40c9"/>
+      <stop offset="1" stop-color="#3f2380"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="320" fill="url(#g)"/>
+  <text x="50%" y="48%" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="115" font-weight="700" fill="#ffffff">AS</text>
+  <text x="50%" y="80%" text-anchor="middle" font-family="Consolas, monospace" font-size="38" fill="rgba(255,255,255,0.8)">320px</text>
+</svg>
