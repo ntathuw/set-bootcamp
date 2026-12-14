@@ -1,0 +1,138 @@
+# Output chay that — bt-mongodb-exercise-1
+# May: Windows 11, Node v22.22.1, MongoDB (mongodb-memory-server 6.0.26), git-bash
+# Ngay: 2026-12-13 22:48
+
+## 1. Seed database.json -> MongoDB
+
+$ npm run seed
+Đã seed 12 product vào set_products.products
+counters.seq = 12 (product tạo mới sẽ bắt đầu từ id 13)
+
+## 2. Server chay, CRUD that tren Mongo
+
+--- log khoi dong ---
+Server đang chạy ở http://localhost:3000
+MongoDB: mongodb://127.0.0.1:27017 — database set_products, collection products
+
+$ curl -s "localhost:3000/products?limit=3"
+[{"id":1,"name":"Bút bi xanh","price":5000},{"id":2,"name":"Vở ô ly 96 trang","price":12000},{"id":3,"name":"Bìa hồ sơ","price":8000}]
+HTTP 200
+
+$ curl -s -X POST localhost:3000/products -d {"name":"Keo dan","price":3000}
+{"id":13,"name":"Keo dan","price":3000}
+HTTP 201
+
+$ curl -s -X PATCH localhost:3000/products/13 -d {"price":3900}
+{"id":13,"name":"Keo dan","price":3900}
+HTTP 200
+
+$ curl -s localhost:3000/products/13        # khong co _id trong response
+{"id":13,"name":"Keo dan","price":3900}
+HTTP 200
+
+$ curl -s -X DELETE localhost:3000/products/13
+HTTP 204
+
+$ curl -s -X DELETE localhost:3000/products/13   # lan 2
+{"message":"Không có product này"}
+HTTP 404
+
+## 3. Du lieu nam trong Mongo: doc thang bang driver
+
+$ node -e "<driver>: documents + counters"
+products (3 doc dau): [
+  {
+    "_id": "6b1ebe4e9d8651232b11d29f",
+    "id": 1,
+    "name": "Bút bi xanh",
+    "price": 5000
+  },
+  {
+    "_id": "6b1ebe4e9d8651232b11d2a0",
+    "id": 2,
+    "name": "Vở ô ly 96 trang",
+    "price": 12000
+  },
+  {
+    "_id": "6b1ebe4e9d8651232b11d2a1",
+    "id": 3,
+    "name": "Bìa hồ sơ",
+    "price": 8000
+  }
+]
+tong so document: 12
+counters: {"_id":"products","seq":13}
+index: [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"id":1},"name":"id_1","unique":true}]
+
+## 4. Restart server: du lieu va bo dem id van con
+
+$ curl -s "localhost:3000/products?limit=2"
+[{"id":1,"name":"Bút bi xanh","price":5000},{"id":2,"name":"Vở ô ly 96 trang","price":12000}]
+HTTP 200
+
+$ curl -s -X POST localhost:3000/products -d {"name":"Sau restart","price":4200}   # id tiep tuc tu counters
+{"id":14,"name":"Sau restart","price":4200}
+HTTP 201
+
+## 5. Tu cham: node kiem-tra.js
+
+Bật MongoDB riêng cho bài chấm ở port 27118...
+
+--- 1. Contract CRUD (phải giống hệt bản JSON) ---
+PASS  GET /products: 200, mảng JSON, id/name/price đúng kiểu
+PASS  GET /products?limit=1: 200 và đúng 1 phần tử
+PASS  GET /products?limit=abc: 400 JSON
+PASS  GET /products/1: 200
+PASS  GET /products/9999: 404 JSON
+PASS  GET /products/0x2: 400 JSON
+PASS  GET /products/1e0: 400 JSON
+PASS  GET /products/2.5: 400 JSON
+PASS  GET /products/ : 400 JSON
+PASS  GET /products/01: 400 JSON
+PASS  GET /products/-1: 400 JSON
+PASS  GET /products/abc: 400 JSON
+PASS  POST /products: 201, id số tự tăng
+PASS  POST lần 2: id tăng dần
+PASS  POST thiếu name: 400
+PASS  POST name rỗng: 400
+PASS  POST price là chuỗi: 400
+PASS  POST price âm: 400
+PASS  POST body JSON hỏng: 400 JSON
+PASS  Sau body hỏng: server vẫn sống
+PASS  PUT /products/:id: 200, thay toàn bộ
+PASS  PUT /products/9999: 404 và không tạo mới ngầm
+PASS  PUT thiếu price: 400
+PASS  PATCH: 200, chỉ price đổi
+PASS  PATCH body rỗng: 400
+PASS  PATCH /products/9999: 404
+PASS  DELETE: 200 hoặc 204
+PASS  Sau DELETE: GET trả 404
+PASS  DELETE lần 2: 404 JSON
+PASS  id không cấp lại sau DELETE
+PASS  GET /khong-co: 404 JSON
+PASS  DELETE /products: 405 kèm Allow
+PASS  GET /products/ (dấu / cuối): 200
+PASS  POST body rỗng: 400
+PASS  POST body là mảng: 400
+
+--- 2. Phần MongoDB ---
+PASS  Document trong Mongo có _id (khoá nội bộ của Mongo)
+PASS  API KHÔNG trả _id ra ngoài
+PASS  API trả id dạng số, không phải ObjectId
+PASS  counters.seq = id lớn nhất trong collection
+PASS  Restart server: dữ liệu cũ vẫn còn
+PASS  Restart server: id tiếp tục, không cấp lại
+
+--- 3. Seed database.json -> Mongo ---
+PASS  seed.js chạy thành công
+PASS  Sau seed: collection có đúng 12 document
+PASS  Sau seed: counters.seq = id lớn nhất trong database.json
+PASS  Sau seed: API trả đúng số product đã seed
+PASS  Sau seed: id mới = id lớn nhất + 1
+
+--- 4. Connect trước listen ---
+PASS  Mongo không kết nối được: server thoát với mã lỗi (không chạy nửa vời)
+PASS  Mongo không kết nối được: port không hề mở (connect trước listen)
+PASS  Log có thông báo lỗi kết nối dễ hiểu
+
+PASS 49, FAIL 0  (tổng 49 bước)
