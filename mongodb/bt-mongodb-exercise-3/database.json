@@ -1,0 +1,20 @@
+{
+  "products": [
+    { "code": "SP001", "name": "Bút bi xanh", "price": 5000,  "stock": 500 },
+    { "code": "SP002", "name": "Vở ô ly 96 trang", "price": 12000, "stock": 300 },
+    { "code": "SP003", "name": "Sổ tay A5", "price": 25000, "stock": 120 },
+    { "code": "SP004", "name": "Kéo văn phòng", "price": 40000, "stock": 40 },
+    { "code": "SP005", "name": "Máy tính Casio", "price": 75000, "stock": 15 }
+  ],
+  "customers": [
+    { "id": 1, "code": "KH001", "name": "Nguyễn Văn An", "phone": "0901111111" },
+    { "id": 2, "code": "KH002", "name": "Trần Thị Bình", "phone": "0902222222" }
+  ],
+  "orders": [
+    { "code": "DH001", "customerId": 1, "createdAt": "2026-10-20T09:00:00Z", "items": [{ "productCode": "SP001", "quantity": 2 }] },
+    { "code": "DH002", "customerId": 2, "createdAt": "2026-10-21T10:30:00Z", "items": [{ "productCode": "SP002", "quantity": 4 }] },
+    { "code": "DH003", "customerId": 1, "createdAt": "2026-10-22T14:15:00Z", "items": [{ "productCode": "SP003", "quantity": 4 }] },
+    { "code": "DH004", "customerId": 2, "createdAt": "2026-10-23T16:45:00Z", "items": [{ "productCode": "SP005", "quantity": 2 }] },
+    { "code": "DH005", "customerId": 1, "createdAt": "2026-10-24T08:20:00Z", "items": [{ "productCode": "SP004", "quantity": 1 }, { "productCode": "SP002", "quantity": 1 }] }
+  ]
+}

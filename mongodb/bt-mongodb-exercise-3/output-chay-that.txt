@@ -1,0 +1,144 @@
+# Output chay that — bt-mongodb-exercise-3
+# May: Windows 11, Node v22.22.1, MongoDB 6.0.26, git-bash
+# Ngay: 2026-12-14 11:40
+
+## 1. Seed 3 collection (items nhung, snapshot gia luc seed)
+
+$ npm run seed
+Seed xong: 5 product, 2 customer, 5 order
+  DH001: 1 dòng hàng, totalAmount = 10000
+  DH002: 1 dòng hàng, totalAmount = 48000
+  DH003: 1 dòng hàng, totalAmount = 100000
+  DH004: 1 dòng hàng, totalAmount = 150000
+  DH005: 2 dòng hàng, totalAmount = 52000
+
+## 2. Don hang + $lookup khach hang
+
+$ curl -s "localhost:3000/orders?page=1&limit=2"
+{"data":[{"code":"DH005","customerId":1,"items":[{"productCode":"SP004","name":"Kéo văn phòng","price":40000,"quantity":1},{"productCode":"SP002","name":"Vở ô ly 96 trang","price":12000,"quantity":1}],"totalAmount":52000,"createdAt":"2026-10-24T08:20:00.000Z"},{"code":"DH004","customerId":2,"items":[{"productCode":"SP005","name":"Máy tính Casio","price":75000,"quantity":2}],"totalAmount":150000,"createdAt":"2026-10-23T16:45:00.000Z"}],"page":1,"limit":2,"total":5,"totalPages":3}
+HTTP 200
+
+$ curl -s localhost:3000/orders/DH001
+{"code":"DH001","customerId":1,"items":[{"productCode":"SP001","name":"Bút bi xanh","price":5000,"quantity":2}],"totalAmount":10000,"createdAt":"2026-10-20T09:00:00.000Z","customer":{"id":1,"code":"KH001","name":"Nguyễn Văn An","phone":"0901111111"}}
+HTTP 200
+
+## 3. Snapshot: doi gia product SAU khi mua, order khong doi
+
+$ node -e "<driver>: update price SP001 -> 99999"
+modified: 1
+
+$ curl -s localhost:3000/orders/DH001 | node -e "<chi in items>"
+items: [{"productCode":"SP001","name":"Bút bi xanh","price":5000,"quantity":2}]
+totalAmount: 10000
+
+## 4. Aggregate 1: bao cao tung don (tong tien + so product)
+
+$ curl -s localhost:3000/reports/orders
+[{"code":"DH001","customerId":1,"createdAt":"2026-10-20T09:00:00.000Z","productCount":1,"totalQuantity":2,"totalAmount":10000},{"code":"DH002","customerId":2,"createdAt":"2026-10-21T10:30:00.000Z","productCount":1,"totalQuantity":4,"totalAmount":48000},{"code":"DH003","customerId":1,"createdAt":"2026-10-22T14:15:00.000Z","productCount":1,"totalQuantity":4,"totalAmount":100000},{"code":"DH004","customerId":2,"createdAt":"2026-10-23T16:45:00.000Z","productCount":1,"totalQuantity":2,"totalAmount":150000},{"code":"DH005","customerId":1,"createdAt":"2026-10-24T08:20:00.000Z","productCount":2,"totalQuantity":2,"totalAmount":52000}]
+HTTP 200
+
+## 5. Aggregate 2: $bucket <50k / 50k-100k / >100k (don dung 100.000 o nhom GIUA)
+
+$ curl -s localhost:3000/reports/order-buckets
+[{"bucket":"duoi-50k","count":2,"revenue":58000,"orders":["DH001","DH002"]},{"bucket":"50k-100k","count":2,"revenue":152000,"orders":["DH003","DH005"]},{"bucket":"tren-100k","count":1,"revenue":150000,"orders":["DH004"]}]
+HTTP 200
+
+## 6. Aggregate 3: phan trang don + tong so don
+
+$ curl -s "localhost:3000/orders?page=2&limit=2"
+{"data":[{"code":"DH003","customerId":1,"items":[{"productCode":"SP003","name":"Sổ tay A5","price":25000,"quantity":4}],"totalAmount":100000,"createdAt":"2026-10-22T14:15:00.000Z"},{"code":"DH002","customerId":2,"items":[{"productCode":"SP002","name":"Vở ô ly 96 trang","price":12000,"quantity":4}],"totalAmount":48000,"createdAt":"2026-10-21T10:30:00.000Z"}],"page":2,"limit":2,"total":5,"totalPages":3}
+HTTP 200
+
+## 7. Tao don moi: server tu chot gia, trung ma don -> 409
+
+$ curl -s -X POST localhost:3000/orders -d {"code":"DH100","customerId":2,"items":[{"productCode":"SP002","quantity":2,"price":1}]}
+{"code":"DH100","customerId":2,"items":[{"productCode":"SP002","name":"Vở ô ly 96 trang","price":12000,"quantity":2}],"totalAmount":24000,"createdAt":"2026-12-14T04:40:47.429Z"}
+HTTP 201
+
+$ curl -s -X POST localhost:3000/orders -d {"code":"DH100",...}   # trung ma
+{"message":"mã đơn đã tồn tại"}
+HTTP 409
+
+## 8. Index ma don: IXSCAN
+
+$ curl -s localhost:3000/orders/DH001/explain | node -e "<rut gon winningPlan>"
+winningPlan: {"stage":"FETCH","inputStage":{"stage":"IXSCAN","keyPattern":{"code":1},"indexName":"code_1","isMultiKey":false,"multiKeyPaths":{"code":[]},"isUnique":true,"isSparse":false,"isPartial":false,"indexVersion":2,"direction":"forward","indexBounds":{"code":["[\"DH001\", \"DH001\"]"]}}}
+IXSCAN: true | COLLSCAN: false
+
+## 9. Tu cham: node kiem-tra.js
+
+Bật MongoDB riêng cho bài chấm ở port 27318...
+
+--- 0. Ba collection + seed ---
+PASS  seed.js chạy thành công
+PASS  Có đủ 3 collection products, customers, orders
+PASS  products = 5
+PASS  customers = 2
+PASS  orders = 5
+PASS  orders.code có unique index
+PASS  products.code có unique index (mã product)
+
+--- 1. Order: danh sách + mã đơn ---
+PASS  GET /orders (không page): trả mảng 5 đơn
+PASS  GET /orders/DH001: 200
+PASS  Order có items nhúng (mảng) và customerId
+
+--- 2. Snapshot name + price tại thời điểm mua ---
+PASS  Đổi giá product sau khi mua: order vẫn giữ giá cũ 5000
+PASS  Đổi tên product sau khi mua: order vẫn giữ tên cũ
+
+--- 3. $lookup: thông tin khách mới nhất ---
+PASS  Order trả kèm object customer (từ $lookup)
+PASS  $lookup lấy thông tin khách MỚI NHẤT
+PASS  $lookup không làm hỏng snapshot giá trong items
+
+--- 4. Aggregate ①: báo cáo từng đơn ---
+PASS  GET /reports/orders: 200 và 5 dòng
+PASS  Mỗi dòng có totalAmount và productCount
+PASS  DH001: totalAmount 10000, productCount 1
+PASS  DH003: totalAmount 100000
+PASS  DH005: 2 dòng hàng, totalAmount 52000
+PASS  totalQuantity cộng đúng (DH005 = 2)
+
+--- 5. Aggregate ②: $bucket 50k / 100k ---
+PASS  GET /reports/order-buckets: 200 và 3 nhóm
+PASS  nhóm duoi-50k: 2 đơn (DH001, DH002)
+PASS  nhóm 50k-100k: 2 đơn (DH003, DH005)
+PASS  nhóm tren-100k: 1 đơn (DH004)
+PASS  Đơn đúng 100.000đ (DH003) nằm ở nhóm GIỮA
+PASS  Tổng doanh thu 3 nhóm = tổng totalAmount các đơn (360000)
+
+--- 6. Aggregate ③: phân trang đơn + tổng số đơn ---
+PASS  page=1&limit=2: shape {data,page,limit,total,totalPages}
+PASS  page=1&limit=2: đúng 2 đơn
+PASS  page cuối: còn 1 đơn
+PASS  page vượt: data rỗng, total vẫn 5
+PASS  page=0: 400
+PASS  limit=101: 400
+
+--- 7. Tạo đơn: server tự chốt giá, không tin giá client ---
+PASS  POST /orders: 201
+PASS  items lưu giá từ product (12000), bỏ giá client gửi (1)
+PASS  totalAmount tự tính = 24000
+
+--- 8. Unique mã đơn / mã product ---
+PASS  Trùng mã đơn: 409 JSON
+PASS  409 không lộ E11000
+PASS  Trùng mã product: 409 JSON
+
+--- 9. Validate tạo đơn ---
+PASS  product không tồn tại: 404
+PASS  customer không tồn tại: 404
+PASS  items rỗng: 400
+PASS  quantity = 0: 400
+PASS  thiếu code đơn: 400
+PASS  body JSON hỏng: 400
+PASS  GET /orders/KKHONGCO: 404
+PASS  GET /khong-co: 404
+
+--- 10. Index cho tra cứu đơn ---
+PASS  explain mã đơn: dùng IXSCAN
+PASS  explain mã đơn: KHÔNG COLLSCAN
+PASS  explain dùng index code_1
+
+PASS 50, FAIL 0  (tổng 50 bước)
