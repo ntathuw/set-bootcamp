@@ -1,0 +1,175 @@
+# Output chay that — bt-mongodb-exercise-2
+# May: Windows 11, Node v22.22.1, MongoDB 6.0.26, git-bash
+# Ngay: 2026-12-14 11:37
+
+## 1. Seed 18 product (co cost, stock, category)
+
+$ npm run seed
+Đã seed 18 product vào set_products_ex2.products (id 1..18)
+counters.seq = 18 -> product mới bắt đầu từ id 19
+
+## 2. Filter + sort
+
+$ curl -s "localhost:3000/products?category=but,giay&sort=price&order=desc"
+[{"id":9,"name":"Giấy A4 70g","price":42000,"cost":33000,"stock":40,"category":"giay"},{"id":4,"name":"Bút dạ quang","price":11000,"cost":7000,"stock":35,"category":"but"},{"id":10,"name":"Giấy note","price":9000,"cost":5000,"stock":150,"category":"giay"},{"id":1,"name":"Bút bi xanh","price":5000,"cost":3000,"stock":120,"category":"but"},{"id":2,"name":"Bút bi đỏ","price":5000,"cost":3000,"stock":0,"category":"but"},{"id":3,"name":"Bút chì 2B","price":4000,"cost":2500,"stock":80,"category":"but"}]
+HTTP 200
+
+$ curl -s "localhost:3000/products?minPrice=9000&maxPrice=15000&inStock=true"
+[{"id":4,"name":"Bút dạ quang","price":11000,"cost":7000,"stock":35,"category":"but"},{"id":5,"name":"Vở ô ly 96 trang","price":12000,"cost":8000,"stock":200,"category":"vo"},{"id":10,"name":"Giấy note","price":9000,"cost":5000,"stock":150,"category":"giay"},{"id":13,"name":"Thước kẻ 30cm","price":9000,"cost":5500,"stock":45,"category":"dung-cu"},{"id":15,"name":"Hồ dán khô","price":9000,"cost":6000,"stock":55,"category":"dung-cu"},{"id":17,"name":"Ghim bấm 24/6","price":15000,"cost":9000,"stock":100,"category":"dung-cu"}]
+HTTP 200
+
+$ curl -s "localhost:3000/products?q=b%C3%BAt"        # q khong phan biet hoa thuong
+[{"id":1,"name":"Bút bi xanh","price":5000,"cost":3000,"stock":120,"category":"but"},{"id":2,"name":"Bút bi đỏ","price":5000,"cost":3000,"stock":0,"category":"but"},{"id":3,"name":"Bút chì 2B","price":4000,"cost":2500,"stock":80,"category":"but"},{"id":4,"name":"Bút dạ quang","price":11000,"cost":7000,"stock":35,"category":"but"}]
+HTTP 200
+
+$ curl -s "localhost:3000/products?sort=abc"        # query sai -> 400
+{"message":"sort chỉ nhận price, name, stock, id"}
+HTTP 400
+
+## 3. Phan trang
+
+$ curl -s "localhost:3000/products?page=1&limit=5"
+{"data":[{"id":1,"name":"Bút bi xanh","price":5000,"cost":3000,"stock":120,"category":"but"},{"id":2,"name":"Bút bi đỏ","price":5000,"cost":3000,"stock":0,"category":"but"},{"id":3,"name":"Bút chì 2B","price":4000,"cost":2500,"stock":80,"category":"but"},{"id":4,"name":"Bút dạ quang","price":11000,"cost":7000,"stock":35,"category":"but"},{"id":5,"name":"Vở ô ly 96 trang","price":12000,"cost":8000,"stock":200,"category":"vo"}],"page":1,"limit":5,"total":18,"totalPages":4}
+HTTP 200
+
+$ curl -s "localhost:3000/products?limit=101"        # limit ngoai 1..100
+{"message":"limit phải là số nguyên trong 1..100"}
+HTTP 400
+
+## 4. Soft delete + restore
+
+$ curl -s -X DELETE localhost:3000/products/1
+HTTP 204
+$ curl -s localhost:3000/products/1        # da xoa -> 404
+{"message":"Không có product này"}
+HTTP 404
+$ curl -s -X POST localhost:3000/products/1/restore
+{"id":1,"name":"Bút bi xanh","price":5000,"cost":3000,"stock":120,"category":"but"}
+HTTP 200
+$ curl -s -X POST localhost:3000/products/1/restore        # lan 2 -> 409
+{"message":"Product chưa bị xoá"}
+HTTP 409
+
+## 5. Stock: $inc + chan tru qua ton
+
+$ curl -s -X PATCH localhost:3000/products/3/stock -d {"change":-3}
+{"id":3,"name":"Bút chì 2B","price":4000,"cost":2500,"stock":77,"category":"but"}
+HTTP 200
+$ curl -s -X PATCH localhost:3000/products/4/stock -d {"change":-1000}
+{"message":"Không đủ tồn để trừ"}
+HTTP 409
+
+## 6. Unique name -> 409, khong lo E11000
+
+$ curl -s -X POST localhost:3000/products -d {"name":"Vo o ly 96 trang","price":12000}
+{"id":19,"name":"Vo o ly 96 trang","price":12000,"cost":0,"stock":0,"category":"khac"}
+HTTP 201
+
+## 7. Explain: IXSCAN, khong COLLSCAN
+
+$ curl -s "localhost:3000/products/explain?minPrice=10000&sort=price&page=1&limit=5" | node -e "<rut gon winningPlan>"
+winningPlan: {"stage":"FETCH","filter":{"deleted":{"$not":{"$eq":true}}},"inputStage":{"stage":"IXSCAN","keyPattern":{"price":1},"indexName":"price_1","isMultiKey":false,"multiKeyPaths":{"price":[]},"isUnique":false,"isSparse":false,"isPartial":false,"indexVersion":2,"direction":"forward","indexBounds":{"price":["[10000, inf.0]"]}}}
+stage dung index: IXSCAN
+COLLSCAN: false
+index duoc dung: "indexName":"price_1"
+executionStats: {"nReturned":9,"keys":9,"docs":9}
+
+## 8. Tu cham: node kiem-tra.js
+
+Bật MongoDB riêng cho bài chấm ở port 27218...
+
+--- 0. Seed database.json ---
+PASS  seed.js chạy thành công
+PASS  seed 18 product
+PASS  counters.seq = id lớn nhất
+PASS  có unique index cho name (chỉ trên product chưa xoá)
+
+--- 1. Trả về đúng shape ---
+PASS  GET /products (không page): trả MẢNG như client cũ
+PASS  GET /products: đủ 18 product
+PASS  product có cost, stock, category
+PASS  response KHÔNG lộ _id / deleted / deletedAt
+
+--- 2. Filter ---
+PASS  minPrice/maxPrice: mọi kết quả nằm trong khoảng
+PASS  category=but,giay dùng $in (4 bút + 2 giấy)
+PASS  excludeCategory=but dùng $ne
+PASS  inStock=true: stock > 0
+PASS  inStock=false: stock = 0
+PASS  q= không phân biệt hoa thường
+PASS  q có ký tự regex (. ) không làm nổ truy vấn
+
+--- 3. Sort ---
+PASS  sort=price&order=desc giảm dần
+PASS  sort=name&order=asc trả 200 và đủ phần tử
+PASS  sort=stock&order=asc tăng dần
+
+--- 4. Query sai -> 400 ---
+PASS  /products?sort=abc: 400 JSON
+PASS  /products?order=down: 400 JSON
+PASS  /products?minPrice=-1: 400 JSON
+PASS  /products?minPrice=20000&maxPrice=10000: 400 JSON
+PASS  /products?limit=0: 400 JSON
+PASS  /products?limit=101: 400 JSON
+PASS  /products?page=0: 400 JSON
+PASS  /products?page=abc: 400 JSON
+PASS  /products?inStock=yes: 400 JSON
+PASS  /products?category=: 400 JSON
+PASS  /products?q=: 400 JSON
+
+--- 5. Phân trang ---
+PASS  page=1&limit=5: shape {data,page,limit,total,totalPages}
+PASS  page=1&limit=5: 5 phần tử
+PASS  page cuối: còn đúng phần dư
+PASS  page vượt tổng: data rỗng nhưng total vẫn đúng
+PASS  page + filter: total theo filter (4 bút)
+PASS  page 1 và page 2 không trùng phần tử
+
+--- 6. Unique name ---
+PASS  POST trùng name: 409 JSON
+PASS  409 không lộ lỗi thô E11000
+
+--- 7. Soft delete + restore ---
+PASS  DELETE: 204
+PASS  Xoá mềm: GET /products/1 -> 404
+PASS  Xoá mềm: list không còn product 1
+PASS  Trong DB: deleted=true và có deletedAt
+PASS  DELETE lần 2: 404 (đã xoá không tính là tồn tại)
+PASS  Đã xoá thì được dùng lại tên cũ: 201
+PASS  Restore khi tên đã bị product khác dùng: 409 (không phải 500)
+PASS  409 restore không lộ E11000
+PASS  POST /products/1/restore: 200 và đúng product 1
+PASS  Sau restore: GET /products/1 -> 200
+PASS  restore lần 2: 409 (chưa bị xoá thì không restore)
+PASS  restore id không tồn tại: 404
+
+--- 8. Stock $inc ---
+PASS  PATCH stock change -3: 200 và giảm đúng 3
+PASS  Trừ quá tồn: 409
+PASS  Trừ quá tồn: stock không đổi
+PASS  change = 0: 400
+PASS  change = 1.5: 400
+PASS  change = "3": 400
+PASS  change = null: 400
+PASS  PATCH stock id không tồn tại: 404
+PASS  5 request trừ 1 đồng thời trên tồn 1: đúng 1 thắng, 4 xung đột
+PASS  Sau tranh chấp: stock = 0, không âm
+
+--- 9. Contract cũ vẫn giữ ---
+PASS  GET /products/0x2: 400
+PASS  GET /products/9999: 404
+PASS  POST body JSON hỏng: 400
+PASS  POST thiếu name: 400
+PASS  PUT id không tồn tại: 404
+PASS  PATCH body rỗng: 400
+PASS  GET /khong-co: 404
+PASS  DELETE /products: 405 kèm Allow
+
+--- 10. Index: explain phải IXSCAN ---
+PASS  GET /products/explain: 200
+PASS  explain: dùng IXSCAN
+PASS  explain: KHÔNG có COLLSCAN
+PASS  explain: không phải sort trong bộ nhớ (dùng được thứ tự của index)
+PASS  explain có executionStats (totalKeysExamined, totalDocsExamined)
+
+PASS 72, FAIL 0  (tổng 72 bước)
