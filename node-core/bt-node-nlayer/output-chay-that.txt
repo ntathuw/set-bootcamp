@@ -1,0 +1,195 @@
+# Output chay that — bt-node-nlayer
+# May: Windows 11, Node v22.22.1, git-bash. Ngay: 2026-12-13 22:40
+
+## 0. Cac file trong repo
+  config.js
+  controller.js
+  data-source.js
+  http-util.js
+  middleware.js
+  repository.js
+  router.js
+  server.js
+
+## 1. Nguon du lieu MEMORY — node server.js (khong set DATA_SOURCE)
+
+--- log khoi dong ---
+Server N-layer đang chạy ở http://localhost:3000
+Nguồn dữ liệu: memory
+Token cho method ghi: tắt (giống bài 1)
+
+$ curl -s -X POST localhost:3000/products -d {"name":"Thuoc ke 20cm","price":4000}
+{"id":3,"name":"Thuoc ke 20cm","price":4000}
+HTTP 201
+
+$ curl -s localhost:3000/products
+[{"id":1,"name":"Bút bi xanh","price":5000},{"id":2,"name":"Vở ô ly 96 trang","price":12000},{"id":3,"name":"Thuoc ke 20cm","price":4000}]
+HTTP 200
+
+$ curl -s -X DELETE localhost:3000/products    # method sai -> 405 + Allow
+HTTP/1.1 405 Method Not Allowed
+Allow: GET, POST
+Content-Type: application/json; charset=utf-8
+
+$ curl -s localhost:3000/products/0x2
+{"message":"id phải là số nguyên dương"}
+HTTP 400
+
+== Ket qua: du lieu nam trong RAM, tat server la mat.
+
+## 2. Nguon du lieu FILE — DATA_SOURCE=file node server.js (khong sua dong code nao)
+
+--- log khoi dong ---
+Server N-layer đang chạy ở http://localhost:3000
+Nguồn dữ liệu: file (D:\howfactory\set\node-core\bt-node-nlayer\data\products.json)
+Token cho method ghi: tắt (giống bài 1)
+
+$ curl -s -X POST localhost:3000/products -d {"name":"But chi 2B","price":7000}
+{"id":3,"name":"But chi 2B","price":7000}
+HTTP 201
+
+$ cat data/products.json
+{
+  "nextId": 4,
+  "products": [
+    {
+      "id": 1,
+      "name": "Bút bi xanh",
+      "price": 5000
+    },
+    {
+      "id": 2,
+      "name": "Vở ô ly 96 trang",
+      "price": 12000
+    },
+    {
+      "id": 3,
+      "name": "But chi 2B",
+      "price": 7000
+    }
+  ]
+}
+
+## 3. Restart server tren cung file du lieu
+
+$ curl -s localhost:3000/products        # du lieu cu van con
+[{"id":1,"name":"Bút bi xanh","price":5000},{"id":2,"name":"Vở ô ly 96 trang","price":12000},{"id":3,"name":"But chi 2B","price":7000}]
+HTTP 200
+
+$ curl -s -X POST localhost:3000/products -d {"name":"Sau restart","price":222}
+{"id":4,"name":"Sau restart","price":222}
+HTTP 201
+== Ket qua: id tiep tuc tu 4, khong cap lai id da dung.
+
+## 4. Che do co token — API_TOKEN=demo-token node server.js
+
+--- log khoi dong ---
+Server N-layer đang chạy ở http://localhost:3000
+Nguồn dữ liệu: memory
+Token cho method ghi: BẬT
+
+$ curl -s -o /dev/null -w "%{http_code}" localhost:3000/products        # GET khong can token
+HTTP 200
+
+$ curl -s -X POST localhost:3000/products -d {"name":"Khong token","price":1}
+{"message":"Thiếu hoặc sai token"}
+HTTP 401
+
+$ curl -s -X POST localhost:3000/products -H "Authorization: Bearer demo-token" -d {"name":"Co token","price":1}
+{"id":3,"name":"Co token","price":1}
+HTTP 201
+
+## 5. Tu cham: node kiem-tra.js
+
+PASS  [memory] GET /products: 200, mảng JSON, product có id/name/price đúng kiểu
+PASS  [memory] GET /products?limit=1: 200 và đúng 1 phần tử
+PASS  [memory] GET /products?limit=abc: 400 JSON
+PASS  [memory] GET /products/1: 200 và đúng product id 1
+PASS  [memory] GET /products/9999: 404 JSON
+PASS  [memory] GET /products/0x2: 400 JSON
+PASS  [memory] GET /products/1e0: 400 JSON
+PASS  [memory] GET /products/2.5: 400 JSON
+PASS  [memory] GET /products/ : 400 JSON
+PASS  [memory] GET /products/01: 400 JSON
+PASS  [memory] GET /products/-1: 400 JSON
+PASS  [memory] GET /products/abc: 400 JSON
+PASS  [memory] POST /products: 201 và id tự tăng
+PASS  [memory] POST lần 2: id tăng dần
+PASS  [memory] POST thiếu name: 400
+PASS  [memory] POST name rỗng: 400
+PASS  [memory] POST price là chuỗi: 400
+PASS  [memory] POST price âm: 400
+PASS  [memory] POST body JSON hỏng: 400 JSON
+PASS  [memory] Sau body hỏng: server vẫn sống
+PASS  [memory] PUT /products/:id: 200, thay toàn bộ
+PASS  [memory] PUT /products/9999: 404 và không tạo mới ngầm
+PASS  [memory] PUT thiếu price: 400
+PASS  [memory] PATCH: 200, chỉ price đổi
+PASS  [memory] PATCH body rỗng: 400
+PASS  [memory] PATCH /products/9999: 404
+PASS  [memory] DELETE: 200 hoặc 204
+PASS  [memory] Sau DELETE: GET trả 404
+PASS  [memory] DELETE lần 2: 404 JSON
+PASS  [memory] id không cấp lại sau DELETE
+PASS  [memory] GET /khong-co: 404 JSON
+PASS  [memory] GET /products/:id trả JSON
+PASS  [memory] DELETE /products: 405 kèm Allow
+PASS  [memory] GET /products/ (dấu / cuối): 200
+PASS  [memory] POST body rỗng: 400
+PASS  [memory] POST body là mảng: 400
+PASS  [file] GET /products: 200, mảng JSON, product có id/name/price đúng kiểu
+PASS  [file] GET /products?limit=1: 200 và đúng 1 phần tử
+PASS  [file] GET /products?limit=abc: 400 JSON
+PASS  [file] GET /products/1: 200 và đúng product id 1
+PASS  [file] GET /products/9999: 404 JSON
+PASS  [file] GET /products/0x2: 400 JSON
+PASS  [file] GET /products/1e0: 400 JSON
+PASS  [file] GET /products/2.5: 400 JSON
+PASS  [file] GET /products/ : 400 JSON
+PASS  [file] GET /products/01: 400 JSON
+PASS  [file] GET /products/-1: 400 JSON
+PASS  [file] GET /products/abc: 400 JSON
+PASS  [file] POST /products: 201 và id tự tăng
+PASS  [file] POST lần 2: id tăng dần
+PASS  [file] POST thiếu name: 400
+PASS  [file] POST name rỗng: 400
+PASS  [file] POST price là chuỗi: 400
+PASS  [file] POST price âm: 400
+PASS  [file] POST body JSON hỏng: 400 JSON
+PASS  [file] Sau body hỏng: server vẫn sống
+PASS  [file] PUT /products/:id: 200, thay toàn bộ
+PASS  [file] PUT /products/9999: 404 và không tạo mới ngầm
+PASS  [file] PUT thiếu price: 400
+PASS  [file] PATCH: 200, chỉ price đổi
+PASS  [file] PATCH body rỗng: 400
+PASS  [file] PATCH /products/9999: 404
+PASS  [file] DELETE: 200 hoặc 204
+PASS  [file] Sau DELETE: GET trả 404
+PASS  [file] DELETE lần 2: 404 JSON
+PASS  [file] id không cấp lại sau DELETE
+PASS  [file] GET /khong-co: 404 JSON
+PASS  [file] GET /products/:id trả JSON
+PASS  [file] DELETE /products: 405 kèm Allow
+PASS  [file] GET /products/ (dấu / cuối): 200
+PASS  [file] POST body rỗng: 400
+PASS  [file] POST body là mảng: 400
+PASS  [file] tạo product trước khi restart
+PASS  [file] file dữ liệu có nội dung trên đĩa
+PASS  [file] restart server: dữ liệu cũ vẫn còn
+PASS  [file] restart server: id tiếp tục, không cấp lại
+PASS  [token] GET /products không cần token: 200
+PASS  [token] POST không token: 401 JSON
+PASS  [token] POST sai token: 401 JSON
+PASS  [token] POST đúng token: 201
+PASS  [token] DELETE không token: 401
+PASS  router.js không parse JSON
+PASS  router.js không require data-source
+PASS  controller.js không require data-source
+PASS  controller.js không tự đọc/ghi mảng dữ liệu
+PASS  repository.js không ghi response HTTP
+PASS  repository.js không require data-source
+PASS  chỉ data-source.js chạm file dữ liệu
+PASS  middleware.js có error handler đủ 4 tham số
+PASS  middleware.js nối bằng next()
+
+PASS 90, FAIL 0  (tổng 90 bước)
